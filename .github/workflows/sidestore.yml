@@ -1,5 +1,8 @@
-# Builds SideStore (public, AGPL-3.0) with patches/sidestore-remote-pairing-port.patch, which
-# finds the RemotePairing port by itself when Bonjour can't (e.g. during a background refresh).
+# Builds SideStore (public, AGPL-3.0) with:
+# - patches/sidestore-remote-pairing-port.patch: finds the RemotePairing port by itself when Bonjour
+#   can't (e.g. during a background refresh);
+# - patches/sidesign-gsa-client-info.patch: the X-MMe-Client-Info Apple's sign-in servers accept
+#   since 2026-11-20 (the value iloader 2.4.2 uses).
 # The unsigned IPA is published as a release on the private AppHub repo, without an app.json,
 # so the AppHub tab doesn't list it: download it on the PC and install it with iloader.
 name: SideStore
@@ -47,6 +50,8 @@ jobs:
         working-directory: sidestore
         run: |
           git apply --verbose ../patches/sidestore-remote-pairing-port.patch
+          # Apple's sign-in servers reject "macOS;" in X-MMe-Client-Info since 2026-11-20
+          git -C Dependencies/SideSign apply --verbose ../../../patches/sidesign-gsa-client-info.patch
           version="$(python3 scripts/ci/workflow.py get-marketing-version)-apphub.${GITHUB_RUN_NUMBER}"
           python3 scripts/ci/workflow.py set-marketing-version "$version"
           echo "VERSION=$version" >> "$GITHUB_ENV"
