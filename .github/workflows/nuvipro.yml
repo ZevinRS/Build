@@ -216,6 +216,11 @@ jobs:
         shell: pwsh
         working-directory: src
         run: |
+          # The in-app updater compares versions: 1.0.<build> grows with every build, and is a
+          # valid MSI version, so each installer upgrades the one before it.
+          $build = [int]$env:GITHUB_RUN_NUMBER + [int]$env:BUILD_NUMBER_OFFSET
+          $env:NUVIO_DESKTOP_VERSION_NAME = "1.0.$build"
+          $env:NUVIO_DESKTOP_VERSION_CODE = "$build"
           # The full log stays on the runner; only errors are shown.
           $log = Join-Path $env:RUNNER_TEMP "build.log"
           & .\gradlew.bat :composeApp:packageReleaseMsi `
@@ -238,11 +243,12 @@ jobs:
           build=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))
           cp "$msi" NuviPro-Windows-x64.msi
           sha=$(git -C src rev-parse HEAD)
-          # no .ipa and a dashed prefix, so the AppHub tab ignores these releases
-          tag="nuvipro-windows-$(date -u +%Y%m%d-%H%M)-${sha::7}"
+          # The in-app updater reads the latest release and its version tag (the MSI is built as
+          # 1.0.<build>). There's no .ipa, so the AppHub tab ignores it; iOS releases use --latest=false.
+          tag="v1.0.$build"
           gh release create "$tag" NuviPro-Windows-x64.msi \
             -R "$SOURCE_REPO" \
             --target "$sha" \
-            --latest=false \
-            --title "NuviPro Windows build $build" \
-            --notes "Run the .msi to install or update."
+            --latest \
+            --title "NuviPro Windows 1.0.$build" \
+            --notes "NuviPro installs this update itself: Settings → About → Check for updates."
