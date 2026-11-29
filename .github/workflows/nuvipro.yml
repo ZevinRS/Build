@@ -71,6 +71,22 @@ jobs:
         # the build requires local.properties to exist; without the secret it stays empty
         run: printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
 
+      - name: Default backend
+        shell: bash
+        working-directory: src
+        # nuvipro.properties names the self-hosted backend; its discovery document gives the
+        # publishable (public client) key. Both become the app's built-in server.
+        run: |
+          url=$(sed -n 's/^NUVIPRO_BACKEND_URL=//p' nuvipro.properties 2>/dev/null | head -1 | sed "s/[[:space:]]*$//")
+          [ -n "$url" ] || { echo "No default backend set"; exit 0; }
+          key=$(curl -fsS --retry 3 "${url%/}/.well-known/nuvio" | jq -r '.publishable_key // empty')
+          [ -n "$key" ] || { echo "Backend discovery returned no key"; exit 1; }
+          echo "::add-mask::$key"
+          {
+            echo "NUVIO_SUPABASE_URL=${url%/}"
+            echo "NUVIO_SUPABASE_ANON_KEY=$key"
+          } >> "$GITHUB_ENV"
+
       - name: Prepare dependencies
         working-directory: src
         run: ./scripts/prepare-ios-dependencies.sh
@@ -170,6 +186,22 @@ jobs:
         working-directory: src
         # the build requires local.properties to exist; without the secret it stays empty
         run: printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+
+      - name: Default backend
+        shell: bash
+        working-directory: src
+        # nuvipro.properties names the self-hosted backend; its discovery document gives the
+        # publishable (public client) key. Both become the app's built-in server.
+        run: |
+          url=$(sed -n 's/^NUVIPRO_BACKEND_URL=//p' nuvipro.properties 2>/dev/null | head -1 | sed "s/[[:space:]]*$//")
+          [ -n "$url" ] || { echo "No default backend set"; exit 0; }
+          key=$(curl -fsS --retry 3 "${url%/}/.well-known/nuvio" | jq -r '.publishable_key // empty')
+          [ -n "$key" ] || { echo "Backend discovery returned no key"; exit 1; }
+          echo "::add-mask::$key"
+          {
+            echo "NUVIO_SUPABASE_URL=${url%/}"
+            echo "NUVIO_SUPABASE_ANON_KEY=$key"
+          } >> "$GITHUB_ENV"
 
       - name: WebView2 SDK
         shell: pwsh
