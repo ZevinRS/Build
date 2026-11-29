@@ -67,8 +67,8 @@ jobs:
           restore-keys: nuvipro-ios-
 
       - name: Build-time keys
-        if: env.LOCAL_PROPERTIES_BASE64 != ''
         working-directory: src
+        # the build requires local.properties to exist; without the secret it stays empty
         run: printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
 
       - name: Prepare dependencies
@@ -166,9 +166,9 @@ jobs:
           restore-keys: nuvipro-windows-
 
       - name: Build-time keys
-        if: env.LOCAL_PROPERTIES_BASE64 != ''
         shell: bash
         working-directory: src
+        # the build requires local.properties to exist; without the secret it stays empty
         run: printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
 
       - name: WebView2 SDK
