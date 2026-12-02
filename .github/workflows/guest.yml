@@ -11,6 +11,7 @@ on:
         type: choice
         options:
           - canvastutor
+          - limits
           - nihongo
           - shelf
       ref:
