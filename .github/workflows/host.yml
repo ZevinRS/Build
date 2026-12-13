@@ -1,4 +1,6 @@
 # Builds the custom LiveContainer host from the private AppHub repo and publishes it as a release there.
+# variant main = the main host (LiveContainer, tag prefix host); lab = AppHub Lab, the second host
+# (tag prefix hostlab). Both come from the same source; packaging makes the difference.
 # Manual only. This repo is public: no artifacts are uploaded here, and nothing private is printed.
 name: Host
 
@@ -8,12 +10,17 @@ on:
       ref:
         description: AppHub branch, tag, or commit
         default: main
+      variant:
+        description: Which host
+        type: choice
+        options: [main, lab]
+        default: main
 
 permissions:
   contents: read
 
 concurrency:
-  group: host
+  group: host-${{ inputs.variant }}
   cancel-in-progress: true
 
 env:
@@ -53,25 +60,35 @@ jobs:
             -quiet
 
       - name: Package IPA and manifest
+        env:
+          VARIANT: ${{ inputs.variant }}
         run: |
           build=$((GITHUB_RUN_NUMBER + BUILD_NUMBER_OFFSET))
-          echo "BUILD=$build" >> "$GITHUB_ENV"
-          APPHUB_BUILD=$build bash scripts/package-host.sh "$RUNNER_TEMP/host.xcarchive" AppHubHost.ipa
-          plist="$RUNNER_TEMP/host.xcarchive/Products/Applications/LiveContainer.app/Info.plist"
+          if [ "$VARIANT" = lab ]; then
+            id=hostlab; name="AppHub Lab"; ipa=AppHubLab.ipa
+          else
+            id=host; name="AppHub host"; ipa=AppHubHost.ipa
+          fi
+          { echo "BUILD=$build"; echo "HOST_ID=$id"; echo "HOST_NAME=$name"; echo "IPA=$ipa"; } >> "$GITHUB_ENV"
+          APPHUB_VARIANT=$VARIANT APPHUB_BUILD=$build bash scripts/package-host.sh "$RUNNER_TEMP/host.xcarchive" "$ipa"
+          # read back from the packaged app, so the manifest has the variant's bundle ID
+          unzip -q -o "$ipa" 'Payload/LiveContainer.app/Info.plist' -d "$RUNNER_TEMP/pkg"
+          plist="$RUNNER_TEMP/pkg/Payload/LiveContainer.app/Info.plist"
           jq -n \
+            --arg id "$id" --arg name "$name" \
             --arg bundleID "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" \
             --arg version "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" \
             --argjson build "$build" \
-            '{id: "host", name: "AppHub host", bundleID: $bundleID, version: $version, build: $build}' > host.json
+            '{id: $id, name: $name, bundleID: $bundleID, version: $version, build: $build}' > host.json
 
       - name: Publish release on the source repo
         env:
           GH_TOKEN: ${{ secrets.BUILD_TOKEN }}
         run: |
           sha=$(git -C src rev-parse HEAD)
-          tag="host-$(date -u +%Y%m%d-%H%M)-${sha::7}"
-          gh release create "$tag" AppHubHost.ipa host.json \
+          tag="$HOST_ID-$(date -u +%Y%m%d-%H%M)-${sha::7}"
+          gh release create "$tag" "$IPA" host.json \
             -R "$SOURCE_REPO" \
             --target "$sha" \
-            --title "Host build $BUILD" \
-            --notes "Custom LiveContainer host, build $BUILD. Install: LiveContainer → AppHub tab → Host → Download, then SideStore. Choose Keep App Extensions."
+            --title "$HOST_NAME build $BUILD" \
+            --notes "$HOST_NAME, build $BUILD. Install: its AppHub tab → Host → Download, then SideStore. Choose Keep App Extensions."
