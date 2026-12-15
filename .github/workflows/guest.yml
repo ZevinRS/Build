@@ -13,6 +13,7 @@ on:
           - canvastutor
           - limits
           - nihongo
+          - rustadev
           - shelf
       ref:
         description: AppHub branch, tag, or commit
