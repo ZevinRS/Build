@@ -19,7 +19,7 @@ concurrency:
 env:
   SOURCE_REPO: ZevinRS/AppHub
   # private release holding the decrypted app the tweak is applied to
-  BASE_TAG: pvz3-base-38.0.27-r2
+  BASE_TAG: pvz3-base-38.0.27-r3
   BUILD_NUMBER_OFFSET: 100
 
 jobs:
